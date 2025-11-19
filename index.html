@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hazbin Inc. - Alastor's Sweatshop</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Rye&family=Roboto:wght@700&display=swap');
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #2a0000;
+            font-family: 'Roboto', sans-serif;
+            user-select: none; /* Empêche la sélection de texte en cliquant */
+        }
+
+        #game-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            /* Utilisation de l'image fournie */
+            background-image: url('backround.webp'); 
+            background-size: cover;
+            background-position: center bottom;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end; /* Aligne le contenu en bas */
+            align-items: center;
+            box-shadow: inset 0 0 150px #000000;
+        }
+
+        /* UI Overlay */
+        #ui-layer {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: flex-start; /* Aligne le score à gauche */
+            pointer-events: none; /* Pour cliquer à travers */
+            z-index: 100;
+        }
+
+        .score-box {
+            background: rgba(0, 0, 0, 0.8);
+            border: 2px solid #ff0000;
+            color: #ffcccc;
+            padding: 10px 20px;
+            border-radius: 10px;
+            font-family: 'Rye', serif;
+            font-size: 24px;
+            text-shadow: 0 0 5px #ff0000;
+            width: 150px; /* Taille fixe pour le score */
+            text-align: center;
+        }
+
+        /* Zone de Jeu - Style "Make More" */
+        #work-zone {
+            width: 100%;
+            height: 45vh; /* Prend le bas de l'écran */
+            background: linear-gradient(to top, #1a0505, rgba(26, 5, 5, 0.8) 80%, transparent);
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: flex-end; /* Aligne les ouvriers en bas de la zone */
+            padding-bottom: 20px;
+        }
+
+        /* BOSS - Alastor */
+        #boss-container {
+            position: absolute;
+            top: 20%; /* Ajusté pour Alastor soit plus haut dans le hall */
+            left: 50%;
+            transform: translateX(-50%);
+            width: 250px; /* Augmenté la taille d'Alastor */
+            height: 350px;
+            z-index: 10;
+            transition: transform 0.1s;
+        }
+
+        .boss-sprite {
+            width: 100%;
+            height: 100%;
+            object-fit: contain; /* Assure que l'image tient dans le conteneur */
+            image-rendering: crisp-edges; /* Tente d'améliorer la qualité des images */
+        }
+        
+        /* Animation de frappe du boss */
+        .boss-angry {
+            transform: translateX(-50%) scale(1.1) !important;
+            filter: drop-shadow(0 0 20px red);
+        }
+
+        /* OUVRIERS */
+        .workers-row {
+            display: flex;
+            justify-content: center;
+            gap: 15px; /* Augmenté l'écart entre les ouvriers */
+            width: 90%;
+            max-width: 900px; /* Plus large pour les 5 ouvriers */
+            position: absolute; /* Positionnement absolu pour être au-dessus du fond */
+            bottom: 0px; /* Au bas de la work-zone */
+        }
+
+        .worker-slot {
+            width: 18%; /* Pour 5 ouvriers max */
+            height: 200px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            align-items: center;
+        }
+
+        /* Emplacement vide (à acheter) */
+        .locked-slot {
+            background: rgba(0, 0, 0, 0.5);
+            border: 2px dashed #555;
+            border-radius: 10px;
+            height: 100px; /* Hauteur ajustée pour être plus petit */
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            color: #888;
+            font-family: 'Rye', serif;
+            font-size: 14px;
+            text-align: center;
+            transition: all 0.2s;
+            line-height: 1.2;
+            padding-top: 50px; /* Pour centrer le texte avec l'ouvrier */
+            box-sizing: border-box; /* Inclure padding dans la hauteur */
+        }
+        .locked-slot:hover {
+            background: rgba(50, 0, 0, 0.6);
+            border-color: #ff0000;
+            color: white;
+        }
+
+        /* Ouvrier Actif */
+        .minion {
+            width: 100px;
+            height: 120px;
+            position: relative;
+            z-index: 5;
+            transition: transform 0.1s;
+        }
+        
+        .desk {
+            width: 120px;
+            height: 60px;
+            background: #3e2723;
+            border-top: 4px solid #5d4037;
+            position: absolute;
+            bottom: 0;
+            z-index: 6;
+            border-radius: 5px 5px 0 0;
+            box-shadow: 0 5px 10px rgba(0,0,0,0.5);
+        }
+
+        /* Barre de progression */
+        .progress-container {
+            width: 100%;
+            height: 8px;
+            background: #330000;
+            border: 1px solid #660000;
+            margin-bottom: 10px;
+            position: absolute;
+            top: 0;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: #00ff00; /* Vert radioactif */
+            box-shadow: 0 0 5px #00ff00;
+            transition: width 0.1s linear;
+        }
+
+        /* Animation de travail */
+        .working {
+            animation: workAnim 0.5s infinite alternate;
+        }
+        @keyframes workAnim {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(5px); }
+        }
+
+        /* Particules (Âmes) */
+        .soul-particle {
+            position: absolute;
+            color: #00ffaa;
+            font-weight: bold;
+            font-size: 20px;
+            pointer-events: none;
+            animation: floatUp 1s forwards;
+            z-index: 20;
+            text-shadow: 0 0 5px #00ffaa;
+        }
+
+        @keyframes floatUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-100px); opacity: 0; }
+        }
+
+        /* Effet click */
+        .click-effect {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(255,0,0,0.1) 0%, rgba(0,0,0,0) 70%);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.1s;
+            z-index: 1;
+        }
+
+        /* SVG Styles */
+        .minion-svg { overflow: visible; }
+        
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Overlay Rouge pour le clic --><div id="click-overlay" class="click-effect"></div>
+
+    <div id="ui-layer">
+        <div class="score-box">
+            Âmes: <span id="score">0</span> 👻
+        </div>
+    </div>
+
+    <!-- Le Patron --><div id="boss-container">
+        <!-- Images d'Alastor corrigées avec les bons noms de fichiers --><img id="alastor-idle" src="Alastor_2.jpg" class="boss-sprite" alt="Alastor Repos">
+        <img id="alastor-action" src="Alastor_1.webp" class="boss-sprite" alt="Alastor Action" style="display: none;">
+    </div>
+
+    <div id="work-zone">
+        <div class="workers-row" id="workers-container">
+            <!-- Les ouvriers seront générés ici par JS --></div>
+    </div>
+</div>
+
+<script>
+    // Configuration du Jeu
+    const GAME = {
+        score: 0,
+        clickMultiplier: 20, // Combien de % on ajoute en cliquant
+        baseSpeed: 0.2, // Vitesse auto (% par frame)
+        workers: [
+            { id: 1, type: 'shadow', unlocked: true, progress: 0 },
+            { id: 2, type: 'shadow', unlocked: false, cost: 50 },
+            { id: 3, type: 'shadow', unlocked: false, cost: 150 },
+            { id: 4, type: 'shadow', unlocked: false, cost: 500 },
+            { id: 5, type: 'shadow', unlocked: false, cost: 1000 }
+        ]
+    };
+
+    // DOM Elements
+    const scoreEl = document.getElementById('score');
+    const containerEl = document.getElementById('workers-container');
+    const bossContainer = document.getElementById('boss-container');
+    const alastorIdle = document.getElementById('alastor-idle');
+    const alastorAction = document.getElementById('alastor-action');
+    const clickOverlay = document.getElementById('click-overlay');
+    const gameBody = document.getElementById('game-container');
+
+    // Générateur de SVG pour les Minions
+    function getMinionSVG() {
+        return `
+        <svg class="minion-svg" viewBox="0 0 100 120">
+            <!-- Ombre corps --><path d="M30,120 L20,80 Q10,50 50,50 Q90,50 80,80 L70,120 Z" fill="#000" />
+            <!-- Tête --><circle cx="50" cy="40" r="20" fill="#000" />
+            <!-- Yeux verts --><path d="M40,35 L45,40 L40,45 Z" fill="#00ff00" />
+            <path d="M60,35 L55,40 L60,45 Z" fill="#00ff00" />
+            <!-- Sourire --><path d="M40,50 Q50,60 60,50" stroke="#00ff00" stroke-width="2" fill="none" />
+            <!-- Bras (animé par CSS plus tard si besoin) --><path d="M20,80 L10,60" stroke="#000" stroke-width="5" stroke-linecap="round"/>
+            <path d="M80,80 L90,60" stroke="#000" stroke-width="5" stroke-linecap="round"/>
+            <!-- Plume --><line x1="90" y1="60" x2="90" y2="40" stroke="#fff" stroke-width="2" />
+        </svg>`;
+    }
+
+    // Initialisation
+    function init() {
+        renderWorkers();
+        gameLoop();
+    }
+
+    // Rendu des slots
+    function renderWorkers() {
+        containerEl.innerHTML = '';
+        GAME.workers.forEach(worker => {
+            const slot = document.createElement('div');
+            slot.className = 'worker-slot';
+            slot.id = `slot-${worker.id}`;
+
+            if (worker.unlocked) {
+                slot.innerHTML = `
+                    <div class="progress-container">
+                        <div class="progress-bar" id="bar-${worker.id}"></div>
+                    </div>
+                    <div class="minion working">
+                        ${getMinionSVG()}
+                    </div>
+                    <div class="desk"></div>
+                `;
+            } else {
+                slot.innerHTML = `
+                    <div class="locked-slot">
+                        🔒<br>
+                        ${worker.cost} Âmes
+                    </div>
+                    <div class="desk"></div> <!-- Le bureau reste en dessous -->`;
+                 // Ajout du listener de clic pour le slot verrouillé
+                slot.querySelector('.locked-slot').onclick = (e) => {
+                    e.stopPropagation(); // Empêcher le clic global de propager
+                    unlockWorker(worker.id);
+                };
+            }
+            containerEl.appendChild(slot);
+        });
+    }
+
+    // Acheter un ouvrier
+    function unlockWorker(id) {
+        const worker = GAME.workers.find(w => w.id === id);
+        if (worker && !worker.unlocked && GAME.score >= worker.cost) {
+            GAME.score -= worker.cost;
+            worker.unlocked = true;
+            scoreEl.innerText = Math.floor(GAME.score);
+            renderWorkers();
+            // Créer une particule de coût à la position du clic
+            const clickedSlot = document.getElementById(`slot-${worker.id}`);
+            const rect = clickedSlot.getBoundingClientRect();
+            createParticle(rect.left + rect.width / 2, rect.top + rect.height / 2, "-"+worker.cost);
+        }
+    }
+
+    // Gestionnaire de clic global (Le Boss motive)
+    gameBody.addEventListener('mousedown', (e) => {
+        // Eviter de déclencher si on clique sur un bouton d'achat
+        if(e.target.closest('.locked-slot')) return;
+
+        handleTap(e.clientX, e.clientY);
+    });
+
+    function handleTap(x, y) {
+        // Animation Boss
+        alastorIdle.style.display = 'none';
+        alastorAction.style.display = 'block';
+        bossContainer.classList.add('boss-angry');
+        setTimeout(() => {
+            alastorIdle.style.display = 'block';
+            alastorAction.style.display = 'none';
+            bossContainer.classList.remove('boss-angry');
+        }, 100);
+
+        // Animation Écran
+        clickOverlay.style.opacity = 0.5;
+        setTimeout(() => clickOverlay.style.opacity = 0, 100);
+
+        // Boost de travail pour TOUS les ouvriers débloqués
+        GAME.workers.forEach(w => {
+            if (w.unlocked) {
+                w.progress += GAME.clickMultiplier;
+                checkProgress(w);
+            }
+        });
+    }
+
+    // Boucle de jeu
+    function gameLoop() {
+        GAME.workers.forEach(w => {
+            if (w.unlocked) {
+                // Progression automatique
+                w.progress += GAME.baseSpeed;
+                checkProgress(w);
+                
+                // Mise à jour visuelle
+                const bar = document.getElementById(`bar-${w.id}`);
+                if (bar) {
+                    bar.style.width = Math.min(w.progress, 100) + '%';
+                }
+            }
+        });
+        requestAnimationFrame(gameLoop);
+    }
+
+    function checkProgress(worker) {
+        if (worker.progress >= 100) {
+            worker.progress = 0;
+            GAME.score++;
+            scoreEl.innerText = GAME.score;
+            
+            // Effet visuel sur le bureau
+            const slot = document.getElementById(`slot-${worker.id}`);
+            const rect = slot.getBoundingClientRect();
+            // Position de la particule d'âme au-dessus du bureau
+            createParticle(rect.left + rect.width/2, rect.top + rect.height/2 - 50, "+1 Âme");
+        }
+    }
+
+    // Effet de particule flottante
+    function createParticle(x, y, text) {
+        const p = document.createElement('div');
+        p.className = 'soul-particle';
+        p.innerText = text;
+        p.style.left = x + 'px';
+        p.style.top = y + 'px';
+        document.body.appendChild(p);
+        setTimeout(() => p.remove(), 1000);
+    }
+
+    init();
+
+</script>
+</body>
+</html>
